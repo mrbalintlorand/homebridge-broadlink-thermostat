@@ -86,16 +86,31 @@
     $('body').style.display = '';
   }
 
-  (async () => {
+  // Thermostats come from the config form below, read fresh so unsaved edits count too.
+  async function refreshDevices() {
     const cfg = (await homebridge.getPluginConfig())[0] || {};
     devices = (cfg.devices || []).filter((d) => d.host && d.mac);
+    const keep = $('dev').value;
     $('dev').innerHTML = devices.map((d, i) => `<option value="${i}">${esc(d.name || d.host)} (${esc(d.host)})</option>`).join('')
-      || '<option>Add a thermostat below and save first</option>';
-    $('load').disabled = !devices.length;
-    homebridge.showSchemaForm();
-  })();
+      || '<option value="">Add a thermostat in the form below first</option>';
+    if (keep && devices[Number(keep)]) $('dev').value = keep;
+  }
 
-  $('load').onclick = () => call('/status', device());
+  (async () => {
+    // The schema form only renders once a config block exists, so create an empty one on first use.
+    if (!(await homebridge.getPluginConfig()).length) {
+      await homebridge.updatePluginConfig([{ platform: 'BeokThermostat', name: 'BeokThermostat', devices: [] }]);
+    }
+    homebridge.showSchemaForm();
+    await refreshDevices();
+  })().catch((e) => homebridge.toast.error(e.message || String(e), 'BEOK'));
+
+  $('load').onclick = async () => {
+    await refreshDevices();
+    if (!devices.length) return homebridge.toast.warning('Add a thermostat with IP and MAC in the form below first', 'BEOK');
+    call('/status', device());
+  };
+  $('dev').onfocus = refreshDevices;
   $('dev').onchange = () => { $('body').style.display = 'none'; };
   $('save').onclick = () => call('/schedule',
     { device: device(), schedule: { weekDay: read($('wd')), weekEnd: read($('we')) } },
