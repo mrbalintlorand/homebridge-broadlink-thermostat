@@ -1,0 +1,43 @@
+{
+  "name": "homebridge-beok-thermostat",
+  "displayName": "BEOK Thermostat",
+  "version": "0.1.0",
+  "description": "Homebridge 2 plugin for BEOK / Hysen (Broadlink 0x4ead) heating thermostats, with a schedule editor and clock sync.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "author": "Bálint Lóránd",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrbalintlorand/homebridge-broadlink-thermostat.git"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "beok",
+    "hysen",
+    "broadlink",
+    "thermostat"
+  ],
+  "engines": {
+    "homebridge": "^1.8.0 || ^2.0.0",
+    "node": ">=20"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "homebridge-ui",
+    "config.schema.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "2.3.1",
+    "node-broadlink": "2.4.1"
+  },
+  "devDependencies": {
+    "homebridge": "^2.5.1"
+  }
+}

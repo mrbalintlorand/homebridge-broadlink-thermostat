@@ -1,0 +1,146 @@
+<div class="card card-body mb-3" id="beok">
+  <h5 class="mb-2">Schedule</h5>
+  <p class="text-muted small mb-2">
+    Read from and written to the thermostat itself. Each period starts at its time and holds its temperature until the
+    next one. The thermostat follows this schedule in Auto mode.
+  </p>
+
+  <div class="form-inline mb-2">
+    <label class="mr-2" for="dev">Thermostat</label>
+    <select id="dev" class="form-control form-control-sm mr-2"></select>
+    <button id="load" class="btn btn-sm btn-primary mr-2">Load from thermostat</button>
+  </div>
+
+  <div id="body" style="display:none">
+    <div id="info" class="small mb-2"></div>
+    <div class="mb-2">
+      <label class="mr-2 mb-1">Week loop</label>
+      <div class="btn-group btn-group-sm mr-3" id="loops" role="group"></div>
+      <span id="chips"></span>
+      <div id="loopwarn" class="small text-warning mt-1"></div>
+    </div>
+    <div class="row">
+      <div class="col-sm-7">
+        <h6><span class="badge badge-primary mr-1">6 periods</span><span id="wdlabel"></span></h6>
+        <table class="table table-sm"><tbody id="wd"></tbody></table>
+      </div>
+      <div class="col-sm-5" id="wecol">
+        <h6><span class="badge badge-info mr-1">2 periods</span><span id="welabel"></span></h6>
+        <table class="table table-sm"><tbody id="we"></tbody></table>
+      </div>
+    </div>
+    <button id="save" class="btn btn-sm btn-success mr-2">Write schedule to thermostat</button>
+    <button id="clock" class="btn btn-sm btn-secondary">Set thermostat clock now</button>
+  </div>
+</div>
+
+<script>
+  const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, '0');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  let devices = [];
+  let limits = { min: 5, max: 35 };
+  let loops = {};
+  let loop;          // selected week loop (undefined = keep what the thermostat has)
+  const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  function device() {
+    return devices[Number($('dev').value)] || {};
+  }
+
+  async function call(path, body, okMsg) {
+    homebridge.showSpinner();
+    try {
+      const r = await homebridge.request(path, body);
+      render(r);
+      if (okMsg) homebridge.toast.success(okMsg);
+      return r;
+    } catch (e) {
+      homebridge.toast.error(e.message || String(e), 'BEOK');
+    } finally {
+      homebridge.hideSpinner();
+    }
+  }
+
+  function rows(tbody, list, numbers) {
+    tbody.innerHTML = '';
+    list.forEach((p, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="align-middle">${numbers[i]}</td>
+        <td><input type="time" class="form-control form-control-sm t" value="${pad(p.startHour)}:${pad(p.startMinute)}" required></td>
+        <td><div class="input-group input-group-sm">
+          <input type="number" class="form-control c" step="0.5" min="${limits.min}" max="${limits.max}" value="${p.temp}" required>
+          <div class="input-group-append"><span class="input-group-text">°C</span></div></div></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function read(tbody) {
+    return [...tbody.querySelectorAll('tr')].map((tr) => {
+      const [h, m] = tr.querySelector('.t').value.split(':').map(Number);
+      return { startHour: h, startMinute: m, temp: Number(tr.querySelector('.c').value) };
+    });
+  }
+
+  function render(r) {
+    if (!r) return;
+    limits = r.limits && r.limits.min < r.limits.max ? r.limits : limits;
+    rows($('wd'), r.weekDay, [1, 2, 3, 4, 5, 6]);
+    rows($('we'), r.weekEnd, [1, 6]);
+    loops = r.loops || loops;
+    loop = loops[r.loop] ? r.loop : undefined;
+    $('loopwarn').textContent = loop ? '' :
+      `The thermostat reports week loop code ${r.loop}, which is none of these. Pick one to set it.`;
+    showLoop();
+    const c = r.clock;
+    const drift = Math.abs(c.drift) <= 60 ? 'on time' : `off by ${c.drift} s`;
+    $('info').textContent = `Mode: ${r.mode}, setpoint ${r.setpoint} °C. ` +
+      `Thermostat clock: ${DAYS[c.day] || '?'} ${pad(c.hour)}:${pad(c.min)}:${pad(c.sec)} (${drift}).`;
+    $('body').style.display = '';
+  }
+
+  function showLoop() {
+    $('loops').innerHTML = Object.entries(loops).map(([k, l]) =>
+      `<button type="button" class="btn ${Number(k) === loop ? 'btn-primary' : 'btn-outline-primary'}" data-loop="${k}">${esc(l.label)}</button>`).join('');
+    $('loops').querySelectorAll('button').forEach((b) => { b.onclick = () => { loop = Number(b.dataset.loop); showLoop(); }; });
+    const l = loops[loop];
+    $('chips').innerHTML = l ? WEEK.map((d, i) =>
+      `<span class="badge ${i < l.workDays ? 'badge-primary' : 'badge-info'} mr-1" style="width:1.6em">${d}</span>`).join('') : '';
+    $('wdlabel').textContent = l ? l.work : 'Workdays';
+    $('welabel').textContent = l && l.rest ? l.rest : 'Rest days';
+    // Under 1234567 the rest-day program is unused: hide it (its values are still written back unchanged).
+    $('wecol').style.display = l && !l.rest ? 'none' : '';
+  }
+
+  // Thermostats come from the config form below, read fresh so unsaved edits count too.
+  async function refreshDevices() {
+    const cfg = (await homebridge.getPluginConfig())[0] || {};
+    devices = (cfg.devices || []).filter((d) => d.host && d.mac);
+    const keep = $('dev').value;
+    $('dev').innerHTML = devices.map((d, i) => `<option value="${i}">${esc(d.name || d.host)} (${esc(d.host)})</option>`).join('')
+      || '<option value="">Add a thermostat in the form below first</option>';
+    if (keep && devices[Number(keep)]) $('dev').value = keep;
+  }
+
+  (async () => {
+    // The schema form only renders once a config block exists, so create an empty one on first use.
+    if (!(await homebridge.getPluginConfig()).length) {
+      await homebridge.updatePluginConfig([{ platform: 'BeokThermostat', name: 'BeokThermostat', devices: [] }]);
+    }
+    homebridge.showSchemaForm();
+    await refreshDevices();
+  })().catch((e) => homebridge.toast.error(e.message || String(e), 'BEOK'));
+
+  $('load').onclick = async () => {
+    await refreshDevices();
+    if (!devices.length) return homebridge.toast.warning('Add a thermostat with IP and MAC in the form below first', 'BEOK');
+    call('/status', device());
+  };
+  $('dev').onfocus = refreshDevices;
+  $('dev').onchange = () => { $('body').style.display = 'none'; };
+  $('save').onclick = () => call('/schedule',
+    { device: device(), schedule: { weekDay: read($('wd')), weekEnd: read($('we')) }, loop },
+    'Schedule written and read back');
+  $('clock').onclick = () => call('/sync-clock', device(), 'Clock set');
+</script>

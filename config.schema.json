@@ -1,0 +1,67 @@
+{
+  "pluginAlias": "BeokThermostat",
+  "pluginType": "platform",
+  "singular": true,
+  "customUi": true,
+  "headerDisplay": "BEOK / Hysen (Broadlink 0x4ead) heating thermostats. Give each one a fixed IP (DHCP reservation). The schedule editor is above this form.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Platform name",
+        "type": "string",
+        "default": "BeokThermostat"
+      },
+      "devices": {
+        "title": "Thermostats",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Name",
+              "type": "string",
+              "default": "Thermostat",
+              "required": true
+            },
+            "host": {
+              "title": "IP address",
+              "type": "string",
+              "format": "ipv4",
+              "required": true
+            },
+            "mac": {
+              "title": "MAC address",
+              "type": "string",
+              "pattern": "^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$",
+              "placeholder": "34:ea:34:00:00:00",
+              "required": true
+            },
+            "pollInterval": {
+              "title": "Poll interval (seconds)",
+              "type": "integer",
+              "default": 30,
+              "minimum": 10
+            },
+            "timeout": {
+              "title": "Request timeout (seconds)",
+              "type": "integer",
+              "default": 5,
+              "minimum": 1
+            },
+            "clockSync": {
+              "title": "Keep the thermostat clock on local time (checked at start and daily at 04:05, fixes DST)",
+              "type": "boolean",
+              "default": true
+            },
+            "overrideSwitch": {
+              "title": "Show an \"Override\" switch: on while a setpoint changed in Auto overrides the schedule; turn it off to resume the schedule",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      }
+    }
+  }
+}
