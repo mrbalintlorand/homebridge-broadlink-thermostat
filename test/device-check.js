@@ -4,8 +4,9 @@
 //   node test/device-check.js <ip> <mac> schedule   write the same schedule, then +0.5 on one period and back
 //   node test/device-check.js <ip> <mac> autotemp   in schedule mode: setpoint +0.5, watch tempManual, restore
 //   node test/device-check.js <ip> <mac> loop       switch the week loop to another option and back
+//   node test/device-check.js <ip> <mac> resume     check the computed schedule setpoint, override it, resume
 import { BeokClient } from '../lib/client.js';
-import { clockDrift, deviceDay, sameSchedule, scheduleFromStatus } from '../lib/schedule.js';
+import { clockDrift, deviceDay, sameSchedule, scheduleFromStatus, scheduledTemp } from '../lib/schedule.js';
 
 const [host, mac, cmd = 'status'] = process.argv.slice(2);
 if (!host || !mac) {
@@ -64,6 +65,20 @@ async function main() {
       const s = await c.status();
       console.log('RESTORED', brief(s));
       check('setpoint and mode restored', s.thermostatTemp === s0.thermostatTemp && s.autoMode === s0.autoMode);
+    }
+  } else if (cmd === 'resume') {
+    if (!s0.autoMode || s0.tempManual) throw new Error('needs Auto with no override running');
+    const t0 = scheduledTemp(s0);
+    check(`computed schedule setpoint ${t0} = device setpoint ${s0.thermostatTemp}`, t0 === s0.thermostatTemp);
+    try {
+      await c.setTemp(s0.thermostatTemp + 0.5);
+      const s = await c.status();
+      check(`override on (tempManual ${s.tempManual})`, s.tempManual === 1);
+    } finally {
+      await c.setTemp(scheduledTemp(await c.status()));
+      const s = await c.status();
+      console.log('RESUMED', brief(s));
+      check(`override off and setpoint ${s.thermostatTemp} back`, s.tempManual === 0 && s.thermostatTemp === s0.thermostatTemp);
     }
   } else if (cmd === 'loop') {
     if (![1, 2, 3].includes(s0.loopMode)) throw new Error(`week loop reads ${s0.loopMode}; set it in the BEOK app first`);

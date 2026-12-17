@@ -13,6 +13,7 @@ let dev;
 let port;
 let t;
 let svc;
+let sw;
 
 before(async () => { dev = new FakeBeok(); port = await dev.start(); });
 after(() => dev.stop());
@@ -21,6 +22,7 @@ beforeEach(async () => {
   t?.stop();
   // back to: on, schedule, setpoint 19
   dev.regs[1] = 0x11; dev.regs[4] = 0x33; dev.regs[3] = 38; dev.regs[0] = 0;
+  dev.regs[16] = 12; dev.regs[17] = 0; dev.regs[19] = 4; // Thu 12:00 -> weekday period 3 (11:30), 19 °C
   const accessory = new hap.Accessory('BEOK', hap.uuid.generate(String(Math.random())));
   accessory.context = {};
   const api = { hap };
@@ -29,6 +31,7 @@ beforeEach(async () => {
   t.client.settle = 0;
   t.client.timeout = 300;
   svc = accessory.getService(Service.Thermostat);
+  sw = accessory.getServiceById(Service.Switch, 'override');
   t.start();
   await sleep(100);
 });
@@ -116,4 +119,37 @@ test('a failed write puts the real device state back in Home', async () => {
   await sleep(1200);                 // debounce + timeout + the poll that follows
   assert.equal(dev.state.setpoint, 19);
   assert.equal(svc.getCharacteristic(C.TargetTemperature).value, 19);
+});
+
+test('setpoint changed in Auto shows Override on; turning it off resumes the schedule', async () => {
+  const on = () => sw.getCharacteristic(C.On).handleGetRequest();
+  assert.equal(await on(), false);
+  await set(C.TargetTemperature, 22);
+  await settle();
+  assert.equal(dev.state.autoMode, 3);
+  assert.equal(await on(), true);
+  assert.equal(await get(T), T.AUTO);
+  await sw.getCharacteristic(C.On).handleSetRequest(false);
+  await settle();
+  assert.equal(dev.state.setpoint, 19);               // the 11:30 period's temperature
+  assert.equal(await on(), false);
+  assert.equal(sw.getCharacteristic(C.On).value, false);
+});
+
+test('turning Override on by hand does nothing', async () => {
+  const before = dev.requests.length;
+  await sw.getCharacteristic(C.On).handleSetRequest(true);
+  await settle();
+  assert.equal(dev.requests.slice(before).filter((r) => r.func !== 0x03).length, 0);
+  assert.equal(sw.getCharacteristic(C.On).value, false);
+});
+
+test('overrideSwitch: false removes the switch', () => {
+  const accessory = new hap.Accessory('BEOK2', hap.uuid.generate('x2'));
+  accessory.context = {};
+  const mk = (cfg) => new BeokThermostat({ log: silent, api: { hap } }, accessory, { name: 'B', host: '127.0.0.1', mac: '34:ea:34:78:fd:49', ...cfg });
+  mk({}).stop();
+  assert.ok(accessory.getServiceById(Service.Switch, 'override'));
+  mk({ overrideSwitch: false }).stop();
+  assert.equal(accessory.getServiceById(Service.Switch, 'override'), undefined);
 });

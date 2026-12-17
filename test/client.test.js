@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { BeokClient, parseMac } from '../lib/client.js';
 import { FakeBeok } from './fake-device.js';
-import { clockDrift, deviceDay, sameSchedule, scheduleFromStatus, validateSchedule } from '../lib/schedule.js';
+import { clockDrift, deviceDay, sameSchedule, scheduleFromStatus, scheduledTemp, validateSchedule } from '../lib/schedule.js';
 
 let dev;
 let port;
@@ -141,4 +141,23 @@ test('clockDrift and deviceDay', () => {
   assert.equal(clockDrift({ dayofweek: 5, hour: 10, min: 0, sec: 0 }, now), 86400);
   // Sunday 23:59:30 device vs Monday 00:00:10 real: 40 s behind across the week boundary
   assert.equal(clockDrift({ dayofweek: 7, hour: 23, min: 59, sec: 30 }, new Date(2026, 11, 21, 0, 0, 10)), -40);
+});
+
+test('scheduledTemp follows the week loop, the clock and the day', () => {
+  const wd = [[6, 0, 18], [8, 30, 19], [11, 30, 20], [12, 30, 21], [18, 30, 22], [22, 0, 17]];
+  const st = (loopMode, dayofweek, hour, min) => ({
+    loopMode, dayofweek, hour, min,
+    weekDay: wd.map(([h, m, t]) => ({ startHour: h, startMinute: m, temp: t })),
+    weekEnd: [{ startHour: 8, startMinute: 0, temp: 23 }, { startHour: 23, startMinute: 0, temp: 16 }],
+  });
+  assert.equal(scheduledTemp(st(1, 4, 12, 0)), 20);    // Thu 12:00 -> period 3
+  assert.equal(scheduledTemp(st(1, 4, 11, 30)), 20);   // exactly at the start
+  assert.equal(scheduledTemp(st(1, 4, 23, 59)), 17);
+  assert.equal(scheduledTemp(st(1, 6, 9, 0)), 23);     // Sat under 12345,67 -> rest day
+  assert.equal(scheduledTemp(st(1, 6, 7, 0)), 17);     // Sat before 8:00 -> Friday's last period
+  assert.equal(scheduledTemp(st(1, 1, 5, 0)), 16);     // Mon before 6:00 -> Sunday's last
+  assert.equal(scheduledTemp(st(2, 6, 9, 0)), 19);     // Sat under 123456,7 -> workday
+  assert.equal(scheduledTemp(st(2, 7, 9, 0)), 23);     // Sun under 123456,7 -> rest day
+  assert.equal(scheduledTemp(st(3, 7, 9, 0)), 19);     // Sun under 1234567 -> workday
+  assert.equal(scheduledTemp(st(5, 4, 12, 0)), null);  // unknown loop code
 });

@@ -53,6 +53,11 @@
               "title": "Keep the thermostat clock on local time (checked at start and daily at 04:05, fixes DST)",
               "type": "boolean",
               "default": true
+            },
+            "overrideSwitch": {
+              "title": "Show an \"Override\" switch: on while a setpoint changed in Auto overrides the schedule; turn it off to resume the schedule",
+              "type": "boolean",
+              "default": true
             }
           }
         }

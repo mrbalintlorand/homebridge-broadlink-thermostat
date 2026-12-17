@@ -106,7 +106,12 @@ export class FakeBeok {
     bytes.forEach((b, i) => {
       const at = addr * 2 + i;
       if (at === 2) return;                       // roomTemp is read-only
-      if (at === 1) b = (b & 0x01) | (this.regs[1] & 0x10); // keep relay bit
+      if (at === 1) b = (b & 0x01) | (this.regs[1] & 0x50); // keep relay and override bits
+      // Setpoint changed in Auto: temporary override (tempManual, bit 6) until it matches the schedule again.
+      if (at === 3 && (this.regs[4] & 15)) {
+        if (!(this.regs[1] & 0x40)) this.scheduled = this.regs[3];
+        this.regs[1] = b === this.scheduled ? this.regs[1] & ~0x40 : this.regs[1] | 0x40;
+      }
       // The real device keeps the manual setpoint apart from the schedule and resumes it.
       if (at === 4 && (this.regs[4] & 15) && !(b & 15) && this.manualSetpoint) this.regs[3] = this.manualSetpoint * 2;
       this.regs[at] = b;
