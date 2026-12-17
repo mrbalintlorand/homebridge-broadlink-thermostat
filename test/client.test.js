@@ -24,7 +24,7 @@ test('status parses the device registers and drops roomTempAdj', async () => {
   const s = await c.status();
   c.close();
   assert.equal(s.power, 1);
-  assert.equal(s.autoMode, 1);
+  assert.equal(s.autoMode, 3);
   assert.equal(s.loopMode, 3);
   assert.equal(s.sensor, 1);
   assert.equal(s.roomTemp, 20.5);
@@ -39,8 +39,8 @@ test('setMode keeps loop mode and sensor (loop read 3 is written back as 3)', as
   const c = client();
   await c.setMode(0, 3, 1);
   assert.deepEqual([dev.state.autoMode, dev.state.loopMode, dev.state.sensor], [0, 3, 1]);
-  await c.setMode(1, 3, 1);
-  assert.equal(dev.state.autoMode, 1);
+  await c.setMode(3, 3, 1);
+  assert.equal(dev.state.autoMode, 3);
   await assert.rejects(c.setMode(0, 0, 1), /loopMode/);
   c.close();
 });

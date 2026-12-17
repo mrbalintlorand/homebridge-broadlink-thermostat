@@ -20,7 +20,7 @@ after(() => dev.stop());
 beforeEach(async () => {
   t?.stop();
   // back to: on, schedule, setpoint 19
-  dev.regs[1] = 0x11; dev.regs[4] = 0x31; dev.regs[3] = 38; dev.regs[0] = 0;
+  dev.regs[1] = 0x11; dev.regs[4] = 0x33; dev.regs[3] = 38; dev.regs[0] = 0;
   const accessory = new hap.Accessory('BEOK', hap.uuid.generate(String(Math.random())));
   accessory.context = {};
   const api = { hap };
@@ -79,7 +79,7 @@ test('Off and back to Auto keeps the panel lock', async () => {
   await set(T, T.AUTO);
   await settle();
   assert.equal(dev.state.power, 1);
-  assert.equal(dev.state.autoMode, 1);
+  assert.equal(dev.state.autoMode, 3);
   assert.equal(dev.state.remoteLock, 1);
 });
 

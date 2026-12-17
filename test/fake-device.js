@@ -25,8 +25,8 @@ export class FakeBeok {
     r[0] = 0; r[1] = 0x01;
     // reg1: roomTemp*2, setpoint*2
     r[2] = 41; r[3] = 38;
-    // reg2: (loop<<4)|auto, sensor   (loop 3 as read, auto 1)
-    r[4] = 0x31; r[5] = 1;
+    // reg2: (loop<<4)|auto, sensor   (loop 3 as read, auto 3 like the BEOK)
+    r[4] = 0x33; r[5] = 1;
     // reg3..: osv, dif, svh, svl, adj hi, adj lo, fre, poweron, unknown, externalTemp*2
     r[6] = 42; r[7] = 1; r[8] = 35; r[9] = 5; r[10] = 0; r[11] = 0; r[12] = 0; r[13] = 0; r[14] = 0; r[15] = 39;
     // reg8-9: hour, min, sec, day
