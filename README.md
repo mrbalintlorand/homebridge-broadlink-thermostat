@@ -16,8 +16,9 @@ Homebridge 2 plugin for BEOK / Hysen heating thermostats that use the Broadlink 
   device is set to sensor 1, otherwise the built-in one. It matches the panel.
 - *Heating* follows the relay. With the device's hysteresis (`dif`, minimum 1 °C) the relay may
   stay on up to 1 °C above the setpoint.
-- The thermostat keeps its manual setpoint apart from the schedule. Switching to **Heat** writes
-  the setpoint the Home app shows, so the temperature does not jump to an old manual value.
+- The thermostat keeps its manual setpoint apart from the schedule. Switching to **Heat** resumes
+  that stored setpoint (as the panel does) and the Home app's target updates to it. No extra
+  setpoint write, because a brief wrong setpoint can latch the relay on.
 - Changing the setpoint while in **Auto** is passed to the thermostat as is.
 - Mode and temperature changes arriving together (one tap in the Home app) are sent as one batch.
 - node-broadlink has no timeout or retry. This plugin queues requests, times each out, and on a

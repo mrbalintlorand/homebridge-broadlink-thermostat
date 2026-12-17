@@ -46,15 +46,18 @@ test('reports state from the device', async () => {
   assert.equal(await get(C.CurrentHeatingCoolingState), C.CurrentHeatingCoolingState.HEAT);
 });
 
-test('Auto -> Heat writes manual mode and keeps the setpoint shown (not the stale manual one)', async () => {
-  dev.manualSetpoint = 23; // the device would resume this on its own
+test('Auto -> Heat writes only manual mode; the stored manual setpoint resumes and Home follows it', async () => {
+  dev.manualSetpoint = 23; // the device resumes this on its own
+  const before = dev.requests.length;
   await set(T, T.HEAT);
   await settle();
   assert.equal(dev.state.autoMode, 0);
   assert.equal(dev.state.loopMode, 3);
   assert.equal(dev.state.sensor, 1);
-  assert.equal(dev.state.setpoint, 19);
+  assert.equal(dev.state.setpoint, 23);
+  assert.equal(dev.requests.slice(before).filter((r) => r.func !== 0x03).length, 1);
   assert.equal(await get(T), T.HEAT);
+  assert.equal(await get(C.TargetTemperature), 23);
   dev.manualSetpoint = 0;
 });
 
