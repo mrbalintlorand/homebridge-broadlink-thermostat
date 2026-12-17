@@ -86,6 +86,14 @@ test('Off and back to Auto keeps the panel lock', async () => {
   assert.equal(dev.state.remoteLock, 1);
 });
 
+test('Auto writes the loop code as the auto value (BEOK: 12345,67 -> 0x11)', async () => {
+  dev.regs[4] = 0x10; // manual, loop 1
+  await sleep(50);
+  await set(T, T.AUTO);
+  await settle();
+  assert.equal(dev.regs[4], 0x11);
+});
+
 test('no write when nothing changes', async () => {
   const before = dev.requests.length;
   await set(T, T.AUTO);

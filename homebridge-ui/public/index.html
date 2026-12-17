@@ -13,13 +13,19 @@
 
   <div id="body" style="display:none">
     <div id="info" class="small mb-2"></div>
+    <div class="mb-2">
+      <label class="mr-2 mb-1">Week loop</label>
+      <div class="btn-group btn-group-sm mr-3" id="loops" role="group"></div>
+      <span id="chips"></span>
+      <div id="loopwarn" class="small text-warning mt-1"></div>
+    </div>
     <div class="row">
       <div class="col-sm-7">
-        <h6>Monday to Friday</h6>
+        <h6><span class="badge badge-primary mr-1">6 periods</span><span id="wdlabel"></span></h6>
         <table class="table table-sm"><tbody id="wd"></tbody></table>
       </div>
-      <div class="col-sm-5">
-        <h6>Saturday and Sunday</h6>
+      <div class="col-sm-5" id="wecol">
+        <h6><span class="badge badge-info mr-1">2 periods</span><span id="welabel"></span></h6>
         <table class="table table-sm"><tbody id="we"></tbody></table>
       </div>
     </div>
@@ -35,6 +41,9 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   let devices = [];
   let limits = { min: 5, max: 35 };
+  let loops = {};
+  let loop;          // selected week loop (undefined = keep what the thermostat has)
+  const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   function device() {
     return devices[Number($('dev').value)] || {};
@@ -54,11 +63,11 @@
     }
   }
 
-  function rows(tbody, list) {
+  function rows(tbody, list, numbers) {
     tbody.innerHTML = '';
     list.forEach((p, i) => {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td class="align-middle">${i + 1}</td>
+      tr.innerHTML = `<td class="align-middle">${numbers[i]}</td>
         <td><input type="time" class="form-control form-control-sm t" value="${pad(p.startHour)}:${pad(p.startMinute)}" required></td>
         <td><div class="input-group input-group-sm">
           <input type="number" class="form-control c" step="0.5" min="${limits.min}" max="${limits.max}" value="${p.temp}" required>
@@ -77,13 +86,31 @@
   function render(r) {
     if (!r) return;
     limits = r.limits && r.limits.min < r.limits.max ? r.limits : limits;
-    rows($('wd'), r.weekDay);
-    rows($('we'), r.weekEnd);
+    rows($('wd'), r.weekDay, [1, 2, 3, 4, 5, 6]);
+    rows($('we'), r.weekEnd, [1, 6]);
+    loops = r.loops || loops;
+    loop = loops[r.loop] ? r.loop : undefined;
+    $('loopwarn').textContent = loop ? '' :
+      `The thermostat reports week loop code ${r.loop}, which is none of these. Pick one to set it.`;
+    showLoop();
     const c = r.clock;
     const drift = Math.abs(c.drift) <= 60 ? 'on time' : `off by ${c.drift} s`;
     $('info').textContent = `Mode: ${r.mode}, setpoint ${r.setpoint} °C. ` +
       `Thermostat clock: ${DAYS[c.day] || '?'} ${pad(c.hour)}:${pad(c.min)}:${pad(c.sec)} (${drift}).`;
     $('body').style.display = '';
+  }
+
+  function showLoop() {
+    $('loops').innerHTML = Object.entries(loops).map(([k, l]) =>
+      `<button type="button" class="btn ${Number(k) === loop ? 'btn-primary' : 'btn-outline-primary'}" data-loop="${k}">${esc(l.label)}</button>`).join('');
+    $('loops').querySelectorAll('button').forEach((b) => { b.onclick = () => { loop = Number(b.dataset.loop); showLoop(); }; });
+    const l = loops[loop];
+    $('chips').innerHTML = l ? WEEK.map((d, i) =>
+      `<span class="badge ${i < l.workDays ? 'badge-primary' : 'badge-info'} mr-1" style="width:1.6em">${d}</span>`).join('') : '';
+    $('wdlabel').textContent = l ? l.work : 'Workdays';
+    $('welabel').textContent = l && l.rest ? l.rest : 'Rest days';
+    // Under 1234567 the rest-day program is unused: hide it (its values are still written back unchanged).
+    $('wecol').style.display = l && !l.rest ? 'none' : '';
   }
 
   // Thermostats come from the config form below, read fresh so unsaved edits count too.
@@ -113,7 +140,7 @@
   $('dev').onfocus = refreshDevices;
   $('dev').onchange = () => { $('body').style.display = 'none'; };
   $('save').onclick = () => call('/schedule',
-    { device: device(), schedule: { weekDay: read($('wd')), weekEnd: read($('we')) } },
+    { device: device(), schedule: { weekDay: read($('wd')), weekEnd: read($('we')) }, loop },
     'Schedule written and read back');
   $('clock').onclick = () => call('/sync-clock', device(), 'Clock set');
 </script>

@@ -3,6 +3,7 @@
 //   node test/device-check.js <ip> <mac> clock      set the clock to local time, read back
 //   node test/device-check.js <ip> <mac> schedule   write the same schedule, then +0.5 on one period and back
 //   node test/device-check.js <ip> <mac> autotemp   in schedule mode: setpoint +0.5, watch tempManual, restore
+//   node test/device-check.js <ip> <mac> loop       switch the week loop to another option and back
 import { BeokClient } from '../lib/client.js';
 import { clockDrift, deviceDay, sameSchedule, scheduleFromStatus } from '../lib/schedule.js';
 
@@ -63,6 +64,22 @@ async function main() {
       const s = await c.status();
       console.log('RESTORED', brief(s));
       check('setpoint and mode restored', s.thermostatTemp === s0.thermostatTemp && s.autoMode === s0.autoMode);
+    }
+  } else if (cmd === 'loop') {
+    if (![1, 2, 3].includes(s0.loopMode)) throw new Error(`week loop reads ${s0.loopMode}; set it in the BEOK app first`);
+    const other = s0.loopMode === 1 ? 2 : 1;
+    try {
+      await c.setLoop(other, s0);
+      const s = await c.status();
+      console.log('AFTER setLoop', other, brief(s));
+      check(`loop ${s.loopMode} = ${other}`, s.loopMode === other);
+      check(`auto/manual kept (autoMode ${s.autoMode})`, s.autoMode === (s0.autoMode ? other : 0));
+      check('sensor kept', s.sensor === s0.sensor);
+    } finally {
+      await c.setLoop(s0.loopMode, s0);
+      const s = await c.status();
+      console.log('RESTORED', brief(s));
+      check('loop and mode restored', s.loopMode === s0.loopMode && s.autoMode === s0.autoMode);
     }
   } else {
     throw new Error(`unknown command ${cmd}`);

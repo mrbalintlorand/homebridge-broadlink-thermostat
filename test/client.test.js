@@ -45,6 +45,21 @@ test('setMode keeps loop mode and sensor (loop read 3 is written back as 3)', as
   c.close();
 });
 
+test('setLoop: Auto value follows the loop code, manual stays 0', async () => {
+  const c = client();
+  await c.setLoop(1, await c.status());
+  assert.equal(dev.regs[4], 0x11);
+  await c.setMode(0, 1, 1);
+  await c.setLoop(2, await c.status());
+  assert.equal(dev.regs[4], 0x20);
+  await c.setMode(3, 2, 1);           // as the thermostat accessory would: auto value = loop
+  assert.equal(dev.regs[4], 0x23);
+  await c.setLoop(3, await c.status());
+  assert.equal(dev.regs[4], 0x33);
+  await assert.rejects(c.setLoop(5, await c.status()), /invalid week loop/);
+  c.close();
+});
+
 test('setSchedule and setTime round-trip', async () => {
   const c = client();
   const s0 = await c.status();
