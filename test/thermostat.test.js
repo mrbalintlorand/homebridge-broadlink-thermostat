@@ -108,3 +108,12 @@ test('while failing, reads answer No Response and writes are refused', async () 
   await assert.rejects(set(C.TargetTemperature, 20));
   t.failing = false;
 });
+
+test('a failed write puts the real device state back in Home', async () => {
+  t.client.retries = 0;
+  dev.drop = 1;                      // the read at the start of the write is lost
+  await set(C.TargetTemperature, 25);
+  await sleep(1200);                 // debounce + timeout + the poll that follows
+  assert.equal(dev.state.setpoint, 19);
+  assert.equal(svc.getCharacteristic(C.TargetTemperature).value, 19);
+});
