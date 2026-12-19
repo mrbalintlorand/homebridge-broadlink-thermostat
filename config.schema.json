@@ -58,6 +58,18 @@
               "title": "Show an \"Override\" switch: on while a setpoint changed in Auto overrides the schedule; turn it off to resume the schedule",
               "type": "boolean",
               "default": true
+            },
+            "manualTimeout": {
+              "title": "Back to Auto after manual (Heat) for this many minutes (0 = never)",
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "overrideTimeout": {
+              "title": "Resume the schedule after an Auto override for this many minutes (0 = at the next period, as the thermostat does)",
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
             }
           }
         }

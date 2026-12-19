@@ -153,3 +153,36 @@ test('overrideSwitch: false removes the switch', () => {
   mk({ overrideSwitch: false }).stop();
   assert.equal(accessory.getServiceById(Service.Switch, 'override'), undefined);
 });
+
+test('manualTimeout: manual (from anywhere) goes back to Auto after the timeout', async () => {
+  t.manualTimeoutMs = 60 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(T, T.HEAT);
+  await settle();
+  assert.equal(dev.state.autoMode, 0);
+  assert.ok(t.accessory.context.manualSince);
+  clock += 59 * 60_000;
+  await set(C.TargetTemperature, dev.state.setpoint); // no-op write, forces a read
+  await settle();
+  assert.equal(dev.state.autoMode, 0);                // not yet
+  clock += 2 * 60_000;
+  await set(C.TargetTemperature, dev.state.setpoint);
+  await sleep(1500);                                  // read -> timeout -> queued Auto -> applied
+  assert.equal(dev.state.autoMode, 3);
+  assert.equal(t.accessory.context.manualSince, null);
+});
+
+test('overrideTimeout: an Auto override resumes the schedule after the timeout', async () => {
+  t.overrideTimeoutMs = 30 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(C.TargetTemperature, 22);
+  await settle();
+  assert.equal(await sw.getCharacteristic(C.On).handleGetRequest(), true);
+  clock += 31 * 60_000;
+  await set(C.TargetTemperature, 22);                 // no-op write, forces a read
+  await sleep(1500);
+  assert.equal(dev.state.setpoint, 19);
+  assert.equal(t.accessory.context.overrideSince, null);
+});
