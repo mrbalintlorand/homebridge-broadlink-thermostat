@@ -186,3 +186,28 @@ test('overrideTimeout: an Auto override resumes the schedule after the timeout',
   assert.equal(dev.state.setpoint, 19);
   assert.equal(t.accessory.context.overrideSince, null);
 });
+
+test('timeouts retry at most every 5 minutes when the device does not follow', async () => {
+  t.overrideTimeoutMs = 30 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  let warns = 0;
+  t.log = { ...silent, warn: () => { warns++; } };
+  dev.regs[4] = 0x53;                                 // unknown loop code: resume is impossible
+  await set(C.TargetTemperature, 22);
+  await settle();
+  clock += 31 * 60_000;
+  await set(C.TargetTemperature, 22);
+  await sleep(1200);
+  assert.equal(warns, 1);                             // tried once: "cannot resume"
+  for (let i = 0; i < 3; i++) {                       // more reads within 5 min: no new attempts
+    clock += 60_000;
+    await set(C.TargetTemperature, 22);
+    await sleep(900);
+  }
+  assert.equal(warns, 1);
+  clock += 3 * 60_000;                                // past 5 min: one retry
+  await set(C.TargetTemperature, 22);
+  await sleep(1200);
+  assert.equal(warns, 2);
+});
