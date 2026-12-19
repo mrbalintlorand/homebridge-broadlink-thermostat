@@ -232,3 +232,22 @@ test('manualTimeout: a setpoint change restarts the countdown; Auto by hand clea
   await settle();
   assert.equal(t.accessory.context.manualSince, clock);
 });
+
+test('the override timeout fires right after the manual timeout fired (separate retry guards)', async () => {
+  t.manualTimeoutMs = 2 * 60_000;
+  t.overrideTimeoutMs = 2 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(T, T.HEAT);
+  await settle();
+  clock += 3 * 60_000;
+  await set(C.TargetTemperature, dev.state.setpoint);
+  await sleep(1500);
+  assert.equal(dev.state.autoMode, 3);                // manual timeout fired
+  await set(C.TargetTemperature, 22);                 // override in Auto, one minute later
+  await settle();
+  clock += 3 * 60_000;
+  await set(C.TargetTemperature, 22);
+  await sleep(1500);
+  assert.equal(dev.state.setpoint, 19);               // override timeout fired too
+});
