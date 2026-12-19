@@ -251,3 +251,8 @@ test('the override timeout fires right after the manual timeout fired (separate 
   await sleep(1500);
   assert.equal(dev.state.setpoint, 19);               // override timeout fired too
 });
+
+test('Override switch carries a name the Home app shows', () => {
+  assert.equal(sw.getCharacteristic(C.ConfiguredName).value, 'Schedule Override');
+  assert.equal(sw.getCharacteristic(C.Name).value, 'Schedule Override');
+});

@@ -59,6 +59,12 @@
               "type": "boolean",
               "default": true
             },
+            "overrideName": {
+              "title": "Override switch name",
+              "type": "string",
+              "default": "Schedule Override",
+              "placeholder": "Schedule Override"
+            },
             "manualTimeout": {
               "title": "Back to Auto after manual (Heat) for this many minutes (0 = never)",
               "type": "integer",
