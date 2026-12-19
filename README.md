@@ -41,7 +41,12 @@ Homebridge 2 plugin for BEOK / Hysen heating thermostats that use the Broadlink 
 ```
 
 Optional per device: `pollInterval` (s, default 30), `timeout` (s, default 5),
-`clockSync` (default true), `overrideSwitch` (default true). Give the thermostat a DHCP reservation.
+`clockSync` (default true), `overrideSwitch` (default true), `overrideName` (default "Schedule Override"),
+`manualTimeout` (minutes; after manual/Heat has been on this long, switch back to Auto; 0 = never),
+`overrideTimeout` (minutes; after an Auto override has lasted this long, resume the schedule;
+0 = let the thermostat end it at the next period). Both count from when the plugin first saw the
+state or its last setpoint change, whoever made it (Home, panel, BEOK app); leaving the state
+(e.g. back to Auto by hand) clears the timer. Checked at every poll; survives restarts. Give the thermostat a DHCP reservation.
 
 ## Development
 

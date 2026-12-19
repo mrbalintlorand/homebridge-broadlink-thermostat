@@ -153,3 +153,106 @@ test('overrideSwitch: false removes the switch', () => {
   mk({ overrideSwitch: false }).stop();
   assert.equal(accessory.getServiceById(Service.Switch, 'override'), undefined);
 });
+
+test('manualTimeout: manual (from anywhere) goes back to Auto after the timeout', async () => {
+  t.manualTimeoutMs = 60 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(T, T.HEAT);
+  await settle();
+  assert.equal(dev.state.autoMode, 0);
+  assert.ok(t.accessory.context.manualSince);
+  clock += 59 * 60_000;
+  await set(C.TargetTemperature, dev.state.setpoint); // no-op write, forces a read
+  await settle();
+  assert.equal(dev.state.autoMode, 0);                // not yet
+  clock += 2 * 60_000;
+  await set(C.TargetTemperature, dev.state.setpoint);
+  await sleep(1500);                                  // read -> timeout -> queued Auto -> applied
+  assert.equal(dev.state.autoMode, 3);
+  assert.equal(t.accessory.context.manualSince, null);
+});
+
+test('overrideTimeout: an Auto override resumes the schedule after the timeout', async () => {
+  t.overrideTimeoutMs = 30 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(C.TargetTemperature, 22);
+  await settle();
+  assert.equal(await sw.getCharacteristic(C.On).handleGetRequest(), true);
+  clock += 31 * 60_000;
+  await set(C.TargetTemperature, 22);                 // no-op write, forces a read
+  await sleep(1500);
+  assert.equal(dev.state.setpoint, 19);
+  assert.equal(t.accessory.context.overrideSince, null);
+});
+
+test('timeouts retry at most every 5 minutes when the device does not follow', async () => {
+  t.overrideTimeoutMs = 30 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  let warns = 0;
+  t.log = { ...silent, warn: () => { warns++; } };
+  dev.regs[4] = 0x53;                                 // unknown loop code: resume is impossible
+  await set(C.TargetTemperature, 22);
+  await settle();
+  clock += 31 * 60_000;
+  await set(C.TargetTemperature, 22);
+  await sleep(1200);
+  assert.equal(warns, 1);                             // tried once: "cannot resume"
+  for (let i = 0; i < 3; i++) {                       // more reads within 5 min: no new attempts
+    clock += 60_000;
+    await set(C.TargetTemperature, 22);
+    await sleep(900);
+  }
+  assert.equal(warns, 1);
+  clock += 3 * 60_000;                                // past 5 min: one retry
+  await set(C.TargetTemperature, 22);
+  await sleep(1200);
+  assert.equal(warns, 2);
+});
+
+test('manualTimeout: a setpoint change restarts the countdown; Auto by hand clears it', async () => {
+  t.manualTimeoutMs = 60 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(T, T.HEAT);
+  await settle();
+  clock += 50 * 60_000;
+  await set(C.TargetTemperature, 21);                 // restarts the 60 min
+  await settle();
+  clock += 50 * 60_000;                               // 100 min since Heat, 50 since the change
+  await set(C.TargetTemperature, 21);
+  await sleep(1200);
+  assert.equal(dev.state.autoMode, 0);
+  await set(T, T.AUTO);                               // back to Auto by hand
+  await settle();
+  assert.equal(t.accessory.context.manualSince, null);
+  await set(T, T.HEAT);                               // a new manual period starts from zero
+  await settle();
+  assert.equal(t.accessory.context.manualSince, clock);
+});
+
+test('the override timeout fires right after the manual timeout fired (separate retry guards)', async () => {
+  t.manualTimeoutMs = 2 * 60_000;
+  t.overrideTimeoutMs = 2 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(T, T.HEAT);
+  await settle();
+  clock += 3 * 60_000;
+  await set(C.TargetTemperature, dev.state.setpoint);
+  await sleep(1500);
+  assert.equal(dev.state.autoMode, 3);                // manual timeout fired
+  await set(C.TargetTemperature, 22);                 // override in Auto, one minute later
+  await settle();
+  clock += 3 * 60_000;
+  await set(C.TargetTemperature, 22);
+  await sleep(1500);
+  assert.equal(dev.state.setpoint, 19);               // override timeout fired too
+});
+
+test('Override switch carries a name the Home app shows', () => {
+  assert.equal(sw.getCharacteristic(C.ConfiguredName).value, 'Schedule Override');
+  assert.equal(sw.getCharacteristic(C.Name).value, 'Schedule Override');
+});
