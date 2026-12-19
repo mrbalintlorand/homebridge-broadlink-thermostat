@@ -211,3 +211,24 @@ test('timeouts retry at most every 5 minutes when the device does not follow', a
   await sleep(1200);
   assert.equal(warns, 2);
 });
+
+test('manualTimeout: a setpoint change restarts the countdown; Auto by hand clears it', async () => {
+  t.manualTimeoutMs = 60 * 60_000;
+  let clock = Date.now();
+  t.now = () => clock;
+  await set(T, T.HEAT);
+  await settle();
+  clock += 50 * 60_000;
+  await set(C.TargetTemperature, 21);                 // restarts the 60 min
+  await settle();
+  clock += 50 * 60_000;                               // 100 min since Heat, 50 since the change
+  await set(C.TargetTemperature, 21);
+  await sleep(1200);
+  assert.equal(dev.state.autoMode, 0);
+  await set(T, T.AUTO);                               // back to Auto by hand
+  await settle();
+  assert.equal(t.accessory.context.manualSince, null);
+  await set(T, T.HEAT);                               // a new manual period starts from zero
+  await settle();
+  assert.equal(t.accessory.context.manualSince, clock);
+});
